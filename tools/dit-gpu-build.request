@@ -1,3 +1,3 @@
 # Bump this file (e.g. change the timestamp) and push to main to start
 # .github/workflows/dit-engine-gpu-powervr.yml (two dit-engine GPU builds).
-powervr=2026-12-14T13:20:00Z
+powervr=2026-12-14T13:25:00Z
