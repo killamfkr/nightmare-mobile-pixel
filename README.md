@@ -89,7 +89,8 @@ pick it, and the app shows which ones your phone can run.
 | 8 Elite and newer | all of the above, plus Ideogram 4 (12 GB), FLUX.1 dev and Fill, and Neodragon video |
 
 Without a Snapdragon (MediaTek Dimensity, Exynos, Google Tensor) Text to image and Image to image still run with
-an imported SDXL MNN or SD 1.5 CPU model, on the GPU or CPU. The [full table](https://abrahampaulj.github.io/nightmare-mobile/features/#what-your-phone-needs)
+an imported SDXL MNN or SD 1.5 CPU model, on the GPU or CPU. On **Google Tensor** (Pixel 11 and newer), **FLUX.2 Klein 4B**
+and **NitroFusion 2** download from the catalogue and render on the CPU or GPU when OpenCL is available. The [full table](https://abrahampaulj.github.io/nightmare-mobile/features/#what-your-phone-needs)
 has every model and caveat.
 
 ## Credits
