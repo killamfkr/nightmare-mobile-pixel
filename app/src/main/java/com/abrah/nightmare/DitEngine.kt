@@ -227,9 +227,9 @@ object DitEngine {
      */
     private const val GPU_V82_URL =
         "https://github.com/killamfkr/nightmare-mobile-pixel/releases/download/dit-engine-abi111-gpu-powervr-v82/dit-engine-abi111-v82.zip"
-    private const val GPU_V82_BYTES = 24_072_906L
-    private const val GPU_V82_FILE_BYTES = 59_200_864L
-    private const val GPU_V82_SHA256 = "1b6acb60c178e2a21143a0dff8365ab92031e4281a35d6933338b8f08cc25b68"
+    private const val GPU_V82_BYTES = 24_067_384L
+    private const val GPU_V82_FILE_BYTES = 59_202_816L
+    private const val GPU_V82_SHA256 = "e6b2dfb08f681fa899e00c19f6f1f6ece1c1bb90b612a0253f2cf4f4bd2b30b1"
 
     /** ⭐ Which of the two this phone runs: the GPU's wherever [DitGpu.wanted]. */
     private val gpu: Boolean get() = DitGpu.wanted()
@@ -299,9 +299,9 @@ object DitEngine {
     // (`dit/025`). The plain Adreno Q4_0 GEMM accumulates in half8, so every Z-Image-family model (NitroFusion 2) came out
     // a flat green frame on any GPU without the dense DP4A kernel (item 84, an 8s Gen 4; the S25 with it off).
     // CI 44389663044, branch `dit-099-engine`. Still ABI 111, the wrapper only; the NPU engine is unchanged.
-    private const val GPU_BYTES = 24_073_669L
-    private const val GPU_FILE_BYTES = 59_202_960L
-    private const val GPU_SHA256 = "52897bcffbc131ff310ea8e8b3a4cf31dfa35c11ae371fb3f7629080e4c65e7e"
+    private const val GPU_BYTES = 24_067_676L
+    private const val GPU_FILE_BYTES = 59_204_912L
+    private const val GPU_SHA256 = "ce59ca26a31bb0b39f2b7f1eeb4e810425cf40f4d8d19a859f5e353819cb6e09"
 
     /**
      * ⚠ A deviation from [com.abrah.nightmare.segment.Segmenter], which checks
