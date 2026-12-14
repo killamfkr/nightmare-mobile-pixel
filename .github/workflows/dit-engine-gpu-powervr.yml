@@ -1,0 +1,57 @@
+# Starts dit-engine.yml GPU builds (series-gpu + opencl) without manual workflow_dispatch.
+# Bump tools/dit-gpu-build.request and push to main, or run this workflow from the UI.
+name: dit-engine-gpu-powervr
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/dit-gpu-build.request
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build patch input
+        id: patch
+        run: |
+          PATCH=$(grep -v '^#' backend-patches/dit/series-gpu | tr '\n' ' ' | sed 's/ $//')
+          echo "count=$(echo "$PATCH" | wc -w)" >> "$GITHUB_OUTPUT"
+          {
+            echo "line<<EOF"
+            echo "$PATCH"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch GPU (i8mm)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run dit-engine.yml \
+            -f local_dream_ref=v3.0.0-alpha.4 \
+            -f skels="v69 v73 v75" \
+            -f opencl=true \
+            -f patch="${{ steps.patch.outputs.line }}"
+
+      - name: Dispatch GPU (ARMv8.2 / no i8mm)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run dit-engine.yml \
+            -f local_dream_ref=v3.0.0-alpha.4 \
+            -f skels="v69 v73 v75" \
+            -f opencl=true \
+            -f cmake_args="-DCMAKE_C_FLAGS=-march=armv8.2-a+fp16+dotprod -DCMAKE_CXX_FLAGS=-march=armv8.2-a+fp16+dotprod" \
+            -f patch="${{ steps.patch.outputs.line }}"
+
+      - name: Summary
+        run: |
+          echo "Dispatched 2 dit-engine runs (${{ steps.patch.outputs.count }} patches, dit/115)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Watch: https://github.com/${{ github.repository }}/actions/workflows/dit-engine.yml" >> "$GITHUB_STEP_SUMMARY"

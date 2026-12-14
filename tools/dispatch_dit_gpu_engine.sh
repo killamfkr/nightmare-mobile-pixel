@@ -21,6 +21,15 @@ common=(
 echo "Repo: $REPO @ $REF"
 echo "Patches: $(echo "$PATCH" | wc -w) files"
 
+if [ "${NM_DIT_GPU_VIA_PUSH:-}" = "1" ]; then
+  date -u +%Y-%m-%dT%H:%M:%SZ | xargs -I{} sed -i "s/^powervr=.*/powervr={}/" tools/dit-gpu-build.request
+  git add tools/dit-gpu-build.request
+  git commit -m "ci: request dit-engine GPU build (dit/115)"
+  git push origin HEAD:main
+  echo "Pushed tools/dit-gpu-build.request → dit-engine-gpu-powervr.yml on Actions."
+  exit 0
+fi
+
 gh workflow run dit-engine.yml -R "$REPO" --ref "$REF" "${common[@]}"
 echo "Dispatched GPU (i8mm). Waiting for run id…"
 sleep 5
