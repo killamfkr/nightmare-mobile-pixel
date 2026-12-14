@@ -1,0 +1,274 @@
+dit/116: PowerVR / Mali-class OpenCL quant matmul kernels — pass -DMALI_GPU and
+GGML_OPENCL_MALI_SG at compile time, add MALI_GPU branches in subgroup GEMV .cl
+sources, and skip Adreno-only mul_mv_q4_0_f32_v on MALI. Apply after dit/115 on
+GPU engine builds.
+
+diff --git a/src/ggml-opencl/ggml-opencl.cpp b/src/ggml-opencl/ggml-opencl.cpp
+index 80a6bd9..03428c4 100644
+--- a/src/ggml-opencl/ggml-opencl.cpp
++++ b/src/ggml-opencl/ggml-opencl.cpp
+@@ -1475,6 +1475,13 @@ static void load_cl_kernels(ggml_backend_opencl_context *backend_ctx) {
+         compile_opts += " -qcom-enable-large-buffer ";
+     }
+ 
++    // PowerVR / Mali-class GPUs (dit/116): subgroup GEMV .cl files need MALI_GPU when the
++    // driver has no Intel/QCOM required-subgroup-size extension in the source preamble.
++    if (backend_ctx->gpu_family == GPU_FAMILY::MALI) {
++        const int sg = backend_ctx->subgroup_size > 0 ? (int) backend_ctx->subgroup_size : 32;
++        compile_opts += " -DMALI_GPU=1 -DGGML_OPENCL_MALI_SG=" + std::to_string(sg);
++    }
++
+     backend_ctx->kernel_compile_opts = compile_opts;
+ 
+     GGML_LOG_INFO("ggml_opencl: loading OpenCL kernels");
+@@ -1866,8 +1873,8 @@ static void load_cl_kernels(ggml_backend_opencl_context *backend_ctx) {
+         GGML_LOG_CONT(".");
+     }
+ 
+-    // mul_mv_q4_0_f32_v
+-    {
++    // mul_mv_q4_0_f32_v — Adreno-only at run time; skip compile on Mali/PowerVR.
++    if (backend_ctx->gpu_family == GPU_FAMILY::ADRENO) {
+ #ifdef GGML_OPENCL_EMBED_KERNELS
+         const std::string kernel_src {
+             #include "mul_mv_q4_0_f32_v.cl.h"
+diff --git a/src/ggml-opencl/kernels/mul_mv_id_q4_0_f32_8x_flat.cl b/src/ggml-opencl/kernels/mul_mv_id_q4_0_f32_8x_flat.cl
+index 7ccf41e..d0b63e1 100644
+--- a/src/ggml-opencl/kernels/mul_mv_id_q4_0_f32_8x_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_id_q4_0_f32_8x_flat.cl
+@@ -88,6 +88,10 @@ inline float block_q_4_0_dot_y_flat(
+ #define N_DST 8
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 8
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32_8x_flat(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_0_f32.cl b/src/ggml-opencl/kernels/mul_mv_q4_0_f32.cl
+index 52141e0..abfe70c 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_0_f32.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_0_f32.cl
+@@ -80,6 +80,10 @@ inline float block_q_4_0_dot_y(
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_0_f32_1d_16x_flat.cl b/src/ggml-opencl/kernels/mul_mv_q4_0_f32_1d_16x_flat.cl
+index 3eebab8..26c2e7e 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_0_f32_1d_16x_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_0_f32_1d_16x_flat.cl
+@@ -89,6 +89,10 @@ inline float mm_block_q_4_0_dot_y_flat(
+ #define N_DST 16
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ //
+ // This variant performs 1d blocking with 16x output.
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_0_f32_1d_8x_flat.cl b/src/ggml-opencl/kernels/mul_mv_q4_0_f32_1d_8x_flat.cl
+index 38024d0..a1fe768 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_0_f32_1d_8x_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_0_f32_1d_8x_flat.cl
+@@ -89,6 +89,10 @@ inline float mm_block_q_4_0_dot_y_flat(
+ #define N_DST 8
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 8
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ //
+ // This variant performs 1d blocking with 8x output.
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_0_f32_8x_flat.cl b/src/ggml-opencl/kernels/mul_mv_q4_0_f32_8x_flat.cl
+index aed1ce7..2b14ace 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_0_f32_8x_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_0_f32_8x_flat.cl
+@@ -99,6 +99,10 @@ inline float block_q_4_0_dot_y_flat(
+ #define N_DST 8
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 8
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32_8x_flat(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_0_f32_v.cl b/src/ggml-opencl/kernels/mul_mv_q4_0_f32_v.cl
+index 9295521..46ffc2f 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_0_f32_v.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_0_f32_v.cl
+@@ -96,6 +96,10 @@ inline float block_q_4_0_dot_y_v(
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32_v(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_1_f32.cl b/src/ggml-opencl/kernels/mul_mv_q4_1_f32.cl
+index 6fe828f..69f6a8d 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_1_f32.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_1_f32.cl
+@@ -74,6 +74,10 @@ inline float block_q4_1_dot_y(
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_1_f32_flat.cl b/src/ggml-opencl/kernels/mul_mv_q4_1_f32_flat.cl
+index d7c4645..856782a 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_1_f32_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_1_f32_flat.cl
+@@ -75,6 +75,10 @@ inline float block_q4_1_dot_y_flat(
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32_flat(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_k_f32.cl b/src/ggml-opencl/kernels/mul_mv_q4_k_f32.cl
+index 4c3d5f0..58512e3 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_k_f32.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_k_f32.cl
+@@ -40,6 +40,10 @@ typedef struct {
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ #undef  BLOCK_STRIDE
+diff --git a/src/ggml-opencl/kernels/mul_mv_q4_k_f32_flat.cl b/src/ggml-opencl/kernels/mul_mv_q4_k_f32_flat.cl
+index 5316bd3..1a88ce5 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q4_k_f32_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q4_k_f32_flat.cl
+@@ -47,6 +47,10 @@ typedef struct {
+ #define N_DST 16
+ #define N_SIMDGROUP 2
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ #undef  BLOCK_STRIDE
+diff --git a/src/ggml-opencl/kernels/mul_mv_q5_0_f32.cl b/src/ggml-opencl/kernels/mul_mv_q5_0_f32.cl
+index 6d8c9e8..25f5e93 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q5_0_f32.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q5_0_f32.cl
+@@ -96,6 +96,10 @@ inline float block_q5_0_dot_y(
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q5_0_f32_flat.cl b/src/ggml-opencl/kernels/mul_mv_q5_0_f32_flat.cl
+index 34ec133..00a9e58 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q5_0_f32_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q5_0_f32_flat.cl
+@@ -92,6 +92,10 @@ inline float block_q5_0_dot_y_flat(
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32_flat(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q5_1_f32.cl b/src/ggml-opencl/kernels/mul_mv_q5_1_f32.cl
+index 1480f67..d463957 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q5_1_f32.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q5_1_f32.cl
+@@ -98,6 +98,10 @@ inline float block_q5_1_dot_y(
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q5_1_f32_flat.cl b/src/ggml-opencl/kernels/mul_mv_q5_1_f32_flat.cl
+index 57c2f14..13b32e1 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q5_1_f32_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q5_1_f32_flat.cl
+@@ -93,6 +93,10 @@ inline float block_q5_1_dot_y_flat(
+ #define N_DST 4
+ #define N_SIMDGROUP 1
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ inline void mul_vec_q_n_f32_flat(
+diff --git a/src/ggml-opencl/kernels/mul_mv_q6_k_f32.cl b/src/ggml-opencl/kernels/mul_mv_q6_k_f32.cl
+index 819e519..b66952f 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q6_k_f32.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q6_k_f32.cl
+@@ -68,6 +68,10 @@ typedef struct {
+ #define N_DST 1
+ #define N_SIMDGROUP 2
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ #define BLOCK_STRIDE (N_SIMDWIDTH/16) // number of blocks each subgroup processes
+diff --git a/src/ggml-opencl/kernels/mul_mv_q6_k_f32_flat.cl b/src/ggml-opencl/kernels/mul_mv_q6_k_f32_flat.cl
+index 2cca533..1b59a09 100644
+--- a/src/ggml-opencl/kernels/mul_mv_q6_k_f32_flat.cl
++++ b/src/ggml-opencl/kernels/mul_mv_q6_k_f32_flat.cl
+@@ -127,6 +127,10 @@ inline float block_q_6_K_dot_y_flat(
+ #define N_DST 16
+ #define N_SIMDGROUP 2
+ #define N_SIMDWIDTH 64
++#elif defined (MALI_GPU)
++#define N_DST 4
++#define N_SIMDGROUP 1
++#define N_SIMDWIDTH GGML_OPENCL_MALI_SG
+ #endif
+ 
+ #define BLOCK_STRIDE (N_SIMDWIDTH/16) // number of blocks each subgroup processes

@@ -81,6 +81,7 @@ backend-patches/dit/095-keep-runners-spike.sdcpp.patch
 backend-patches/dit/097-schedules-lq-beta57-radiance.sdcpp.patch
 backend-patches/dit/099-zimage-opencl-out-scale.sdcpp.patch
 backend-patches/dit/115-opencl-powervr.ggml.patch
+backend-patches/dit/116-opencl-mali-kernel-defines.ggml.patch
 backend-patches/dit/103-flux1-schedule-seq-len.sdcpp.patch
 backend-patches/dit/100-minimax-h3-image.sdcpp.patch
 backend-patches/dit/109-anima-extern-dit.sdcpp.patch
