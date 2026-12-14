@@ -117,8 +117,9 @@ object DitGpu {
      * GPU run since 2026-10-28; sd-cli 512² 4 steps: the fox with `XMEM_SDPA=0`, garbage with it on, with or without
      * DP4A). Klein is right with it (`docs/GPU-ROUTES.md` §8).
      */
-    fun envFor(spec: ModelSpec?, soc: String = DeviceProbe.caps().soc): Map<String, String> {
-        val base = if (measuredOn(soc)) ENV else ENV + PLAIN
+    fun envFor(spec: ModelSpec?, caps: DeviceProbe.Caps = DeviceProbe.caps()): Map<String, String> {
+        // ⭐ PowerVR / Tensor (Pixel 11): plain kernels and smaller dispatches, like other unmeasured GPUs.
+        val base = if (measuredOn(caps.soc) && !DeviceProbe.tensorChip(caps.soc)) ENV else ENV + PLAIN
         return if (spec?.family == Family.ZIMAGE) base + ("GGML_OPENCL_XMEM_SDPA" to "0") else base
     }
 
@@ -194,7 +195,7 @@ object DitGpu {
         if (!runs(spec, caps)) return emptyMap()
         return buildMap {
             put("NM_DIT_BACKEND", if (failed) BlankDiagnosis.CPU_ALL else BACKEND)
-            putAll(envFor(spec, caps.soc))
+            putAll(envFor(spec, caps))
             val tae = spec?.let(::taeFor)?.let { taeFile(context, it) }
             if (Prefs.ditTaesd && tae != null && tae.isFile) put("NM_DIT_TAESD", tae.absolutePath)
             put("NM_DIT_THREADS", threads().toString())

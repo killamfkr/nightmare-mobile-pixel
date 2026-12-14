@@ -1,0 +1,108 @@
+dit/115: Imagination PowerVR on Google Tensor (Pixel 11 / CXTP): accept the device and run the
+generic OpenCL kernels from dit/067's Mali path (no Adreno-specific GEMM). Subgroup size is queried
+when the driver supports cl_khr_subgroups; otherwise 32 is assumed so init does not fail outright.
+Apply after dit/067 on GPU engine builds only. Text before the first diff line is ignored by git apply.
+
+diff --git a/src/ggml-opencl/ggml-opencl.cpp b/src/ggml-opencl/ggml-opencl.cpp
+index 500d610..80a6bd9 100644
+--- a/src/ggml-opencl/ggml-opencl.cpp
++++ b/src/ggml-opencl/ggml-opencl.cpp
+@@ -6366,6 +6366,15 @@ static void ggml_opencl_print_backend_info(ggml_backend_opencl_device_context *
+     }
+ }
+ 
++
++static bool ggml_opencl_is_powervr(const std::string & name, const std::string & version) {
++    return name.find("PowerVR") != std::string::npos ||
++           version.find("PowerVR") != std::string::npos ||
++           name.find("IMG") != std::string::npos ||
++           version.find("Imagination") != std::string::npos ||
++           name.find("CXTP") != std::string::npos;
++}
++
+ // check if device should be accepted
+ static bool ggml_opencl_is_device_supported(ggml_backend_dev_t dev) {
+     GGML_ASSERT(dev);
+@@ -6391,6 +6400,10 @@ static bool ggml_opencl_is_device_supported(ggml_backend_dev_t dev) {
+     } else if (strstr(dev_ctx->device_name.c_str(), "Mali") ||
+                strstr(dev_ctx->device_version.c_str(), "Mali")) {
+         dev_ctx->gpu_family = GPU_FAMILY::MALI;
++    } else if (ggml_opencl_is_powervr(dev_ctx->device_name, dev_ctx->device_version)) {
++        GGML_LOG_INFO("ggml_opencl: PowerVR GPU '%s', using Mali-class OpenCL kernels\n",
++            dev_ctx->device_name.c_str());
++        dev_ctx->gpu_family = GPU_FAMILY::MALI;
+     } else {
+         GGML_LOG_WARN("ggml_opencl: unsupported GPU '%s'.\n", dev_ctx->device_name.c_str());
+         dev_ctx->gpu_family = GPU_FAMILY::UNKNOWN;
+@@ -6441,22 +6454,31 @@ static bool ggml_opencl_is_device_supported(ggml_backend_dev_t dev) {
+     }
+ 
+     if (dev_ctx->gpu_family == GPU_FAMILY::MALI) {
++        const bool powervr = ggml_opencl_is_powervr(dev_ctx->device_name, dev_ctx->device_version);
+         if (strstr(ext_buffer, "cl_khr_subgroups") == NULL) {
+-            GGML_LOG_WARN("ggml_opencl: Mali requires cl_khr_subgroups for subgroup kernels\n");
+-            return false;
+-        }
+-
++            if (powervr) {
++                dev_ctx->subgroup_size = 32;
++                GGML_LOG_WARN("ggml_opencl: PowerVR without cl_khr_subgroups, assuming subgroup size 32\n");
++            } else {
++                GGML_LOG_WARN("ggml_opencl: Mali requires cl_khr_subgroups for subgroup kernels\n");
++                return false;
++            }
++        } else {
+         size_t subgroup_sizes_bytes = 0;
+         cl_int subgroup_status = clGetDeviceInfo(
+             dev_ctx->device, CL_DEVICE_SUB_GROUP_SIZES_KHR, 0, NULL, &subgroup_sizes_bytes);
+         if (subgroup_status != CL_SUCCESS ||
+             (subgroup_sizes_bytes != sizeof(size_t) && subgroup_sizes_bytes != sizeof(cl_uint))) {
+-            GGML_LOG_WARN("ggml_opencl: Mali must report one fixed subgroup size; query status=%d bytes=%zu\n",
+-                subgroup_status, subgroup_sizes_bytes);
+-            return false;
+-        }
+-
+-        if (subgroup_sizes_bytes == sizeof(cl_uint)) {
++            if (powervr) {
++                dev_ctx->subgroup_size = 32;
++                GGML_LOG_WARN("ggml_opencl: PowerVR subgroup size query failed (status=%d bytes=%zu), assuming 32\n",
++                    subgroup_status, subgroup_sizes_bytes);
++            } else {
++                GGML_LOG_WARN("ggml_opencl: Mali must report one fixed subgroup size; query status=%d bytes=%zu\n",
++                    subgroup_status, subgroup_sizes_bytes);
++                return false;
++            }
++        } else if (subgroup_sizes_bytes == sizeof(cl_uint)) {
+             cl_uint subgroup_size = 0;
+             subgroup_status = clGetDeviceInfo(
+                 dev_ctx->device, CL_DEVICE_SUB_GROUP_SIZES_KHR,
+@@ -6467,13 +6489,23 @@ static bool ggml_opencl_is_device_supported(ggml_backend_dev_t dev) {
+                 dev_ctx->device, CL_DEVICE_SUB_GROUP_SIZES_KHR,
+                 sizeof(dev_ctx->subgroup_size), &dev_ctx->subgroup_size, NULL);
+         }
+-        if (subgroup_status != CL_SUCCESS || dev_ctx->subgroup_size == 0 ||
+-            (dev_ctx->subgroup_size & (dev_ctx->subgroup_size - 1)) != 0) {
+-            GGML_LOG_WARN("ggml_opencl: Mali reported invalid subgroup size=%zu status=%d\n",
+-                dev_ctx->subgroup_size, subgroup_status);
+-            return false;
++        if (dev_ctx->subgroup_size == 0 ||
++            (subgroup_status != CL_SUCCESS ||
++             (dev_ctx->subgroup_size & (dev_ctx->subgroup_size - 1)) != 0)) {
++            if (powervr) {
++                dev_ctx->subgroup_size = 32;
++                GGML_LOG_WARN("ggml_opencl: PowerVR reported invalid subgroup size=%zu status=%d, assuming 32\n",
++                    dev_ctx->subgroup_size, subgroup_status);
++            } else {
++                GGML_LOG_WARN("ggml_opencl: Mali reported invalid subgroup size=%zu status=%d\n",
++                    dev_ctx->subgroup_size, subgroup_status);
++                return false;
++            }
++        } else {
++            GGML_LOG_INFO("ggml_opencl: %s subgroup size=%zu\n",
++                powervr ? "PowerVR" : "Mali", dev_ctx->subgroup_size);
++        }
+         }
+-        GGML_LOG_INFO("ggml_opencl: Mali subgroup size=%zu\n", dev_ctx->subgroup_size);
+     }
+ 
+     clGetDeviceInfo(dev_ctx->device, CL_DEVICE_GLOBAL_MEM_SIZE, sizeof(size_t), &dev_ctx->global_mem_size, NULL);

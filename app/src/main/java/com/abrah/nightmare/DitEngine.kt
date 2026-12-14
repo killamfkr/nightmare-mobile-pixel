@@ -211,7 +211,8 @@ object DitEngine {
 
     /**
      * ⭐⭐ The GPU variant ([DitGpu]): the same patch line + ggml's OpenCL backend with the Adreno kernels and `dit/067`
-     * (old drivers, Mali), `080` (the screen's turns), `081` (PR #28446). ⚠ It NEEDS `libOpenCL.so`, so only a phone
+     * (old drivers, Mali), `080` (the screen's turns), `081` (PR #28446), `115` (PowerVR / Pixel 11 Tensor). ⚠ It NEEDS
+     * `libOpenCL.so`, so only a phone
      * that has one is ever given it ([DitGpu.hasOpenCl]); it keeps the Hexagon backend, so an NPU model still runs.
      * Still ABI 110. Its own tag and file name, so the stamp tells the two apart and a switch re-fetches.
      */
@@ -283,7 +284,9 @@ object DitEngine {
     private const val NPU_FILE_BYTES = 56_375_912L
 
     /**
-     * ⭐ The GPU variant: CI 41781422175 (branch `gpu-110`), the NPU list + 067 + 080 + 081 + `085`, `opencl=true`.
+     * ⭐ The GPU variant: CI 41781422175 (branch `gpu-110`), the NPU list + 067 + 080 + 081 + `085` + `115`, `opencl=true`.
+     * ⚠ Until a release is built with `dit/115`, shipping GPU engines lack PowerVR init; rebuild and upload new zip +
+     * SHA-256 in [GPU_URL] / [GPU_V82_URL] after CI.
      * ⭐ ABI 111 (both engines, CI 41781412760 for the NPU one): `dit/086` an imported ESRGAN's `upscale()` and `087`
      * Real-ESRGAN x2/x1 (Fancy AI, Apache-2.0); the backend's /upscale calls it (054). Skels unchanged.
      * ⚠ 085: the Adreno Q4_0/Q5 GEMM wrote every 080 token chunk at the output's first rows: grey pictures on any GPU
