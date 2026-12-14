@@ -5,6 +5,7 @@ FLUX.2, Z-Image, Qwen Image, SDXL, Ideogram 4, Wan 2.2 video and 51 more models,
 touch. No server, no account, no cloud.
 
 **[Download the APK](https://github.com/AbrahamPaulJ/nightmare-mobile/releases/latest)** ·
+**[Pixel / Tensor APK](https://github.com/killamfkr/nightmare-mobile-pixel/releases/latest)** (this fork) ·
 **[Demo video](https://abrahampaulj.github.io/nightmare-mobile/demo/)** ·
 **[Telegram group](https://t.me/nightmare_mobile)** ·
 **[All releases](https://github.com/AbrahamPaulJ/nightmare-mobile/releases)** ·

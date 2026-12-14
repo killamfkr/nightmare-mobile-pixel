@@ -1,0 +1,133 @@
+# Build an installable debug APK (signed with the debug key) for Google Tensor / Pixel —
+# pinned PowerVR GPU DiT engine URLs in DitEngine.kt. Engine zip is downloaded by the app
+# on first DiT install, not bundled in the APK.
+name: apk-pixel
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag for the GitHub release (nightmare-pixel-*)
+        required: true
+        default: nightmare-pixel-1.6.390
+  push:
+    tags:
+      - nightmare-pixel-*
+
+permissions:
+  contents: write
+
+env:
+  NDK_BACKEND: "27.2.12479018"
+  NDK_APP: "27.0.12077973"
+  NDK_FOXLET: "29.0.14206865"
+  RUST_VERSION: "1.91.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK and NDKs
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" -q \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "cmake;3.22.1" \
+            "cmake;4.1.2" \
+            "ndk;${NDK_BACKEND}" \
+            "ndk;${NDK_APP}" \
+            "ndk;${NDK_FOXLET}"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_BACKEND" >> "$GITHUB_ENV"
+
+      - name: Rust ${{ env.RUST_VERSION }}
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target aarch64-linux-android
+          rustup run "$RUST_VERSION" rustc --version
+
+      - name: System tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build patch
+
+      - name: Cache backend vendor sources
+        uses: actions/cache@v4
+        with:
+          path: backend/3rdparty
+          key: backend-3rdparty-${{ hashFiles('backend/deps.lock', 'backend/qairt-*.sha256', 'backend/patches/**') }}
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+
+      - name: Cache Foxlet clone
+        uses: actions/cache@v4
+        with:
+          path: ../foxlet-translate
+          key: foxlet-v0.6.0-3e6b7b0
+
+      - name: Backend (libstable_diffusion_core.so)
+        run: bash backend/build.sh
+
+      - name: QNN headers for libnmqnn.so
+        run: python3 backend/fetch_qairt.py --app-headers
+
+      - name: QuickJS
+        run: bash tools/fetch_quickjs.sh
+
+      - name: Foxlet AAR
+        run: bash tools/build_foxlet.sh
+
+      - name: DiT skels and NPU canary (from upstream release APK)
+        run: bash tools/fetch_prebuilt_assets.sh
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug --no-daemon -q
+
+      - name: Package APK
+        id: pkg
+        run: |
+          VERSION="$(grep -E 'versionName = ' app/build.gradle.kts | head -1 | sed -E 's/.*"([^"]+)".*/\1/')"
+          OUT="nightmare-pixel-${VERSION}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$OUT"
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ls -l "$OUT"
+          sha256sum "$OUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-pixel
+          path: nightmare-pixel-*.apk
+          if-no-files-found: error
+
+      - name: GitHub release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${GITHUB_REF#refs/tags/}"; fi
+          APK="${{ steps.pkg.outputs.apk }}"
+          VER="${{ steps.pkg.outputs.version }}"
+          NOTES="Google Tensor (Pixel) build: DiT GPU engine with PowerVR OpenCL ([dit-engine-abi111-gpu-powervr](https://github.com/killamfkr/nightmare-mobile-pixel/releases/tag/dit-engine-abi111-gpu-powervr)). Install this APK, then install Klein 4B or NitroFusion 2; the app downloads the engine zip on first use.
+
+          Debug-signed APK (\`com.abrah.nightmare\`). Uninstall any other Nightmare build with a different signature before installing.
+
+          Commit: \`${GITHUB_SHA}\`"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$APK"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Nightmare Mobile Pixel ${VER}" --notes "$NOTES" "$APK"
+          fi
