@@ -546,6 +546,11 @@ object DeviceProbe {
     /** The SoC as Android reports it, uppercased — the key for both tables. */
     fun soc(): String = (Build.SOC_MODEL ?: "").uppercase()
 
+    /** ⭐ Pure: a Google Tensor part (Pixel 11's G6, older Pixels), for defaults and the device sheet. */
+    fun tensorChip(soc: String = soc(), manufacturer: String = Build.SOC_MANUFACTURER ?: ""): Boolean =
+        manufacturer.trim().equals("google", ignoreCase = true) ||
+            soc.uppercase().contains("TENSOR")
+
     /**
      * ⭐⭐ What to gate and label with.
      *

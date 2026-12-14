@@ -714,9 +714,10 @@ data class ModelSpec(
      * and Klein 9B's minimum is v73. Whether a launch takes it is [DitGpu.runs] (the switch) and free RAM.
      */
     fun gpuOn(caps: DeviceProbe.Caps): Boolean =
-        gpu || (caps.ditNoHmx && caps.arch >= ModelCatalog.DIT_V73_MIN_ARCH &&
-            // ⭐ TG-028 / TG-037: every model of a family measured on the GPU, imports and Mr.J's too ([DitRoute.GPU_FAMILIES]).
-            (gpuNoHmx || (DitRoute.gpuFamily(family) && DitRoute.gpuFile(this))))
+        (!caps.qualcomm && gpu && DitGpu.hasOpenCl && !DitGpu.failed) ||
+            (gpu || (caps.ditNoHmx && caps.arch >= ModelCatalog.DIT_V73_MIN_ARCH &&
+                // ⭐ TG-028 / TG-037: every model of a family measured on the GPU, imports and Mr.J's too ([DitRoute.GPU_FAMILIES]).
+                (gpuNoHmx || (DitRoute.gpuFamily(family) && DitRoute.gpuFile(this)))))
 
     /**
      * ⭐ A TRUE inpainting checkpoint — a 9-channel UNet whose `conv_in`
@@ -761,6 +762,9 @@ data class ModelSpec(
      * is how a user spends 3.5 GB on a file their chip rejects at load.
      */
     fun buildFor(caps: DeviceProbe.Caps): Build? {
+        // ⭐ Google Tensor (Pixel 11 / G6 and the like): no Hexagon NPU. Catalogue models with a GGUF GPU build
+        // (FLUX.2 Klein 4B, NitroFusion 2) install the Q4_0 package and render on the GPU when OpenCL works, else CPU.
+        if (!caps.qualcomm) return buildOffNpu(caps)
         // ⭐ The GPU route ([DitGpu]): the GGUF Q4_0 build whatever the NPU's arch, the format the Adreno kernels run
         // (no FP8 there), and the one a v69 phone, which no DiT build here targets, can render at all.
         // ⭐ [DitRoute.gpu]: Auto's rule or the person's Run on pick.
@@ -781,6 +785,15 @@ data class ModelSpec(
     /** ⚠ The smallest build whose DiT is a GGUF (`dit.gguf`): Q4_0 for Klein 4B and Z-Image. */
     private fun gpuBuild(): Build? =
         builds.filter { b -> b.files.any { it.name == "dit.gguf" } }.minByOrNull { it.bytes }
+
+    /**
+     * ⭐ A Tensor / Exynos / MediaTek phone: only models whose catalogue entry is marked [gpu] (measured off the NPU).
+     */
+    private fun buildOffNpu(caps: DeviceProbe.Caps): Build? {
+        if (!isDit || !gpu || chipBlocked(caps)) return null
+        if (DitRoute.gpu(this, caps) && !DitGpu.failed) gpuBuild()?.takeIf { it.ramOk(caps) }?.let { return it }
+        return gpuBuild()?.takeIf { it.ramOk(caps) }
+    }
 
     /**
      * ⭐ This chip cannot run this model in any way we have: Iris 3B Turbo on a [DeviceProbe.DIT_NO_HMX_SOCS] chip.

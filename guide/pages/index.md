@@ -56,9 +56,9 @@ step.
 
 ## What your phone needs
 
-- **Android 12 or newer**, and a **Snapdragon** processor. Other chips (Exynos, Tensor,
+- **Android 12 or newer**, and a **Snapdragon** processor for the full catalogue. Other chips (Exynos, Tensor,
   MediaTek) have no supported NPU: on one, the app says so and offers no downloads. Text to image and
-  Image to image still run there with an imported SDXL MNN or SD 1.5 CPU model, on the GPU or CPU.
+  Image to image still run there with an imported SDXL MNN or SD 1.5 CPU model, on the GPU or CPU. On **Google Tensor** (Pixel 11 and newer), **FLUX.2 Klein 4B** and **NitroFusion 2** also download and render on the CPU or GPU (when OpenCL is available).
 - Which models you can use depends on the chip:
 
 | chip | can run |

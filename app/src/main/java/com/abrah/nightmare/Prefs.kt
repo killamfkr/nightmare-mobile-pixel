@@ -462,7 +462,8 @@ object Prefs {
      * units only, 25 to 45 times slower for big matmuls (GitHub #105), and a tester there found the GPU faster. The
      * user's call (2026-11-21), so a person need not find the setting. Turned off by hand, it stays off.
      */
-    fun ditGpuDefault(soc: String = DeviceProbe.soc()): Boolean = soc.uppercase().substringBefore(' ') in GPU_FIRST_SOCS
+    fun ditGpuDefault(soc: String = DeviceProbe.soc(), qualcomm: Boolean = DeviceProbe.caps().qualcomm): Boolean =
+        !qualcomm && DeviceProbe.tensorChip(soc) || soc.uppercase().substringBefore(' ') in GPU_FIRST_SOCS
 
     /** The 8s Gen 4 and 8s Gen 3 ([DeviceProbe.DIT_NO_HMX_SOCS], less the v69 chips, which take the GPU anyway). */
     internal val GPU_FIRST_SOCS = setOf("SM8735", "SM8635")

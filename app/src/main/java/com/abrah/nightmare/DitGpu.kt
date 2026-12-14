@@ -14,8 +14,21 @@ import java.io.File
  */
 object DitGpu {
 
-    /** ⚠ The GPU engine links the vendor's OpenCL driver: a phone without one (Pixels) never takes the route. */
-    private val OPENCL = listOf("/vendor/lib64/libOpenCL.so", "/system/vendor/lib64/libOpenCL.so", "/system/lib64/libOpenCL.so")
+    /**
+     * ⚠ The GPU engine links the vendor's OpenCL driver. Pixel phones ship `libOpenCL-pixel.so` (Android 12+ needs
+     * [android:uses-native-library] in the manifest). PowerVR devices use `libPVROCL.so`; Mali re-exports through GLES.
+     */
+    private val OPENCL = listOf(
+        "/vendor/lib64/libOpenCL-pixel.so",
+        "/vendor/lib64/libOpenCL.so",
+        "/vendor/lib64/libPVROCL.so",
+        "/system/vendor/lib64/libOpenCL.so",
+        "/system/vendor/lib64/libOpenCL-pixel.so",
+        "/system/vendor/lib64/libPVROCL.so",
+        "/system/lib64/libOpenCL.so",
+        "/vendor/lib64/egl/libGLES_mali.so",
+        "/system/vendor/lib64/egl/libGLES_mali.so",
+    )
 
     private val detected: Boolean by lazy { OPENCL.any { File(it).isFile } }
 
@@ -33,7 +46,10 @@ object DitGpu {
      * to the GPU fetches the GPU engine ([wanted]) but must not move every other model's Auto there ([DitRoute.gpu]).
      */
     fun autoWanted(caps: DeviceProbe.Caps = DeviceProbe.caps()): Boolean =
-        hasOpenCl && (Prefs.ditGpu || BackendProcess.ditOnCpu(caps) || noHmxDefault(caps))
+        hasOpenCl && (
+            Prefs.ditGpu || BackendProcess.ditOnCpu(caps) || noHmxDefault(caps) ||
+                (!caps.qualcomm && Prefs.ditGpuDefault(qualcomm = caps.qualcomm))
+            )
 
     /**
      * ⭐ TG-028: on by default where the HMX self-test failed (v73+) too, not only on the two chips [Prefs.ditGpuDefault]

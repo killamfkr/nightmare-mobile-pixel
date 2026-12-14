@@ -104,6 +104,9 @@
              (npu/NpuCanary.kt) is what decides whether NPU work is offered. -->
         <uses-native-library android:name="libcdsprpc.so" android:required="false" />
         <uses-native-library android:name="libadsprpc.so" android:required="false" />
+        <!-- ⭐ Pixel / Tensor OpenCL (Android 12+ linker namespace); DiT GPU route and SDXL MNN on the GPU. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
 
         <!-- ⭐ Sharing a picture or a flow to another app.
              ⚠ Android has refused raw `file://` URIs across app boundaries

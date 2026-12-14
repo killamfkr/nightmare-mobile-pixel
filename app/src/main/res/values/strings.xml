@@ -1554,7 +1554,7 @@
     <string name="part_readout_unused">%1$d line(s) come after the last part and will not be used. Set Parts to %2$d to use them</string>
     <string name="flow_no_snapdragon">%1$s is not a Snapdragon chip. This flow needs a Snapdragon NPU.</string>
     <string name="models_no_snapdragon">%1$s needs a Snapdragon NPU, and %2$s is not a Snapdragon chip</string>
-    <string name="device_no_snapdragon">⚠ %1$s is not a Snapdragon chip, so it has no Hexagon NPU. The downloadable models need one. An imported SDXL MNN or SD 1.5 CPU model still renders Text to image and Image to image on the GPU or CPU.</string>
+    <string name="device_no_snapdragon">⚠ %1$s is not a Snapdragon chip, so it has no Hexagon NPU. Most catalogue downloads need one. On Google Tensor (Pixel 11 and newer), FLUX.2 Klein 4B and NitroFusion 2 download and run on the CPU or GPU (OpenCL). An imported SDXL MNN or SD 1.5 CPU model still renders Text to image and Image to image.</string>
     <string name="run_end_title">When a run ends</string>
     <string name="run_end_note">For long renders: hear it end, and see it in the notifications when Nightmare is in the background.</string>
     <string name="run_sound">Sound when a run ends</string>
