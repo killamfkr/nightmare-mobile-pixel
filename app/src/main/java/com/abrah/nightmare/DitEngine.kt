@@ -217,7 +217,7 @@ object DitEngine {
      * Still ABI 110. Its own tag and file name, so the stamp tells the two apart and a switch re-fetches.
      */
     private const val GPU_URL =
-        "https://github.com/AbrahamPaulJ/nightmare-mobile/releases/download/dit-engine-abi111-anima113-gpu/dit-engine-abi111-anima113-gpu.zip"
+        "https://github.com/killamfkr/nightmare-mobile-pixel/releases/download/dit-engine-abi111-gpu-powervr/dit-engine-abi111.zip"
 
     /**
      * ⭐ The GPU variant built `-march=armv8.2-a+fp16+dotprod` (GitHub #147): the same patches, for cores without the int8
@@ -226,10 +226,10 @@ object DitEngine {
      * [GPU_URL]: a new GPU engine is built twice, the second time with that `cmake_args`.
      */
     private const val GPU_V82_URL =
-        "https://github.com/AbrahamPaulJ/nightmare-mobile/releases/download/dit-engine-abi111-anima113-gpu-v82/dit-engine-abi111-anima113-gpu-v82.zip"
-    private const val GPU_V82_BYTES = 24_063_354L
-    private const val GPU_V82_FILE_BYTES = 59_186_656L
-    private const val GPU_V82_SHA256 = "40eac3eb4b0e3ae4a1c0eae56172db62cf1c668e69c43ac9d5b3910e0f169c16"
+        "https://github.com/killamfkr/nightmare-mobile-pixel/releases/download/dit-engine-abi111-gpu-powervr-v82/dit-engine-abi111-v82.zip"
+    private const val GPU_V82_BYTES = 24_072_906L
+    private const val GPU_V82_FILE_BYTES = 59_200_864L
+    private const val GPU_V82_SHA256 = "1b6acb60c178e2a21143a0dff8365ab92031e4281a35d6933338b8f08cc25b68"
 
     /** ⭐ Which of the two this phone runs: the GPU's wherever [DitGpu.wanted]. */
     private val gpu: Boolean get() = DitGpu.wanted()
@@ -284,9 +284,8 @@ object DitEngine {
     private const val NPU_FILE_BYTES = 56_375_912L
 
     /**
-     * ⭐ The GPU variant: CI 41781422175 (branch `gpu-110`), the NPU list + 067 + 080 + 081 + `085` + `115`, `opencl=true`.
-     * ⚠ Until a release is built with `dit/115`, shipping GPU engines lack PowerVR init; rebuild and upload new zip +
-     * SHA-256 in [GPU_URL] / [GPU_V82_URL] after CI.
+     * ⭐ The GPU variant: `series-gpu` + `opencl=true` (includes `dit/115` PowerVR). Local build 2026-12-14, tags
+     * `dit-engine-abi111-gpu-powervr` / `-v82` on killamfkr/nightmare-mobile-pixel.
      * ⭐ ABI 111 (both engines, CI 41781412760 for the NPU one): `dit/086` an imported ESRGAN's `upscale()` and `087`
      * Real-ESRGAN x2/x1 (Fancy AI, Apache-2.0); the backend's /upscale calls it (054). Skels unchanged.
      * ⚠ 085: the Adreno Q4_0/Q5 GEMM wrote every 080 token chunk at the output's first rows: grey pictures on any GPU
@@ -300,9 +299,9 @@ object DitEngine {
     // (`dit/025`). The plain Adreno Q4_0 GEMM accumulates in half8, so every Z-Image-family model (NitroFusion 2) came out
     // a flat green frame on any GPU without the dense DP4A kernel (item 84, an 8s Gen 4; the S25 with it off).
     // CI 44389663044, branch `dit-099-engine`. Still ABI 111, the wrapper only; the NPU engine is unchanged.
-    private const val GPU_BYTES = 24_063_885L
-    private const val GPU_FILE_BYTES = 59_188_768L
-    private const val GPU_SHA256 = "5f85092746d419ff1596f3c6314b71c1ebd3987d30d345be019eb7978d15937d"
+    private const val GPU_BYTES = 24_073_669L
+    private const val GPU_FILE_BYTES = 59_202_960L
+    private const val GPU_SHA256 = "52897bcffbc131ff310ea8e8b3a4cf31dfa35c11ae371fb3f7629080e4c65e7e"
 
     /**
      * ⚠ A deviation from [com.abrah.nightmare.segment.Segmenter], which checks

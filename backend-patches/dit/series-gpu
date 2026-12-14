@@ -1,5 +1,6 @@
-# GPU DiT engine patch order (opencl=true in dit-engine.yml).
-# Same as AbrahamPaulJ/nightmare-mobile CI 49127796437 (branch dit-109-gpu), plus dit/115 after dit/099.
+# GPU DiT engine patch order (opencl=true in dit-engine.yml / tools/build_dit_gpu_engine_local.sh).
+# Same as upstream CI 49127796437 (dit-109-gpu), plus dit/115 after dit/099 and dit/100 before dit/109
+# (110's image.cpp context needs minimax h3-image's rng_mt19937 include).
 # OpenCL ggml patches sit after dit/079 and before dit/086; do not append them at the end.
 # Pass to workflow patch input: tr '\n' ' ' < backend-patches/dit/series-gpu
 backend-patches/dit/003-lora-on-alpha3-abi105.patch
@@ -81,6 +82,7 @@ backend-patches/dit/097-schedules-lq-beta57-radiance.sdcpp.patch
 backend-patches/dit/099-zimage-opencl-out-scale.sdcpp.patch
 backend-patches/dit/115-opencl-powervr.ggml.patch
 backend-patches/dit/103-flux1-schedule-seq-len.sdcpp.patch
+backend-patches/dit/100-minimax-h3-image.sdcpp.patch
 backend-patches/dit/109-anima-extern-dit.sdcpp.patch
 backend-patches/dit/110-moss-extern.sdcpp.patch
 backend-patches/dit/111-qwen-pretokenize-hf.sdcpp.patch
