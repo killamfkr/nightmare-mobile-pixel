@@ -138,9 +138,10 @@ are built by GitHub Actions in a fork:
   applied in order. The file has the exact `gh workflow run` line. The workflow prints the
   constants `DitEngine.kt` pins (size, SHA-256) and uploads the engine and the skels as an artifact.
   A new engine needs new skels in `app/src/main/assets/ditlibs/` and a new `DitEngine.URL`: the
-  engine and the skels move together. GPU engine builds add OpenCL patches after `series`
-  (`dit/067`, `080`, `081`, `085`, `099`, and `115` for Imagination PowerVR / Pixel 11 Tensor) on
-  top of the NPU list.
+  engine and the skels move together.   GPU engine builds use `backend-patches/dit/series-gpu` with workflow input `opencl=true` (OpenCL
+  ggml patches after `dit/079`, including `dit/115` for Imagination PowerVR / Pixel 11 Tensor). On a
+  fork, enable Actions under **Settings → Actions**, then run `tools/dispatch_dit_gpu_engine.sh` and
+  `tools/publish_dit_gpu_release.sh` after both runs succeed.
 - **Picture-to-prompt engine** (`.github/workflows/vlm-engine.yml`): llama.cpp at a pinned tag with
   `engines/vlm/`.
 - **Backend** (`.github/workflows/backend.yml`): the same `backend/build.sh` on Ubuntu, run twice from

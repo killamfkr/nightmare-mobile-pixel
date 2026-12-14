@@ -9,7 +9,8 @@
 # The skels in the APK (assets/ditlibs, tools/fetch_prebuilt_assets.sh) are that build plus
 # 106-hexagon-cpy-dma-row-stride.ggml.patch, which changes only the DSP side; the v85 skel is built
 # with hexagon_tag v0.8 (Hexagon SDK 6.7). Patches named spike-* are diagnostics and never shipped.
-# The GPU engines are built from branch dit-109-gpu with their own list (dit/067, 080, 081, 085, 099, 115) + 109-113.
+# The GPU engines use backend-patches/dit/series-gpu (dit/067–085 after 079, dit/115 after 099) with opencl=true;
+# see tools/dispatch_dit_gpu_engine.sh.
 backend-patches/dit/003-lora-on-alpha3-abi105.patch
 backend-patches/dit/006-max-vram-env.patch
 backend-patches/dit/007-qwen21-graph-cut.sdcpp.patch
